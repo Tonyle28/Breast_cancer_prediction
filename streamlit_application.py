@@ -1,236 +1,228 @@
-import streamlit as st
-import pandas as pd
+from pathlib import Path
+
 import joblib
 import numpy as np
-import pickle
+import pandas as pd
+import streamlit as st
 
+# Resolve files relative to this script so the app runs from any directory
+BASE_DIR = Path(__file__).resolve().parent
+
+
+@st.cache_resource
 def load_model():
-    try:
-        model = joblib.load('breast_cancer_model.pkl')
-        scaler = joblib.load('scaler.pkl')
-        feature_names = joblib.load('feature_names.pkl')
-        outlier_bounds = joblib.load('outlier_bounds.pkl')
-        return model, scaler, feature_names,outlier_bounds
-    except FileNotFoundError:
-        st.error("Không tìm thấy file model. Vui lòng đảm bảo các file .pkl đã được tạo.")
-        return None, None, None,None
+    model = joblib.load(BASE_DIR / 'breast_cancer_model.pkl')
+    scaler = joblib.load(BASE_DIR / 'scaler.pkl')
+    feature_names = joblib.load(BASE_DIR / 'feature_names.pkl')
+    outlier_bounds = joblib.load(BASE_DIR / 'outlier_bounds.pkl')
+    return model, scaler, feature_names, outlier_bounds
 
 
+@st.cache_data
 def get_clean_data():
-    try:
-        data = pd.read_csv("breast-cancer.csv")
-        data = data.drop('id', axis=1)
-        data['diagnosis'] = np.where(data['diagnosis'] == 'M', 1, 0)
-        return data
-    except:
-        return None
+    data = pd.read_csv(BASE_DIR / 'breast-cancer.csv')
+    data = data.drop('id', axis=1)
+    data['diagnosis'] = np.where(data['diagnosis'] == 'M', 1, 0)
+    return data
 
 
-def add_sidebar():
-    st.sidebar.header('Thông số của tế bào')
-    
-    # Lấy dữ liệu để xác định min/max 
-    data = get_clean_data()
-    
+def add_sidebar(data):
+    st.sidebar.header('Cell Measurements')
+
     slider_labels = [
-        ("Bán kính (trung bình)", "radius_mean"),
-        ("Độ nhám (trung bình)", "texture_mean"),
-        ("Chu vi (trung bình)", "perimeter_mean"),
-        ("Diện tích (trung bình)", "area_mean"),
-        ("Độ mượt (trung bình)", "smoothness_mean"),
-        ("Độ nén (trung bình)", "compactness_mean"),
-        ("Độ lõm (trung bình)", "concavity_mean"),
-        ("Điểm lõm (trung bình)", "concave points_mean"), #
-        ("Độ đối xứng (trung bình)", "symmetry_mean"),
-        ("Chiều fractal (trung bình)", "fractal_dimension_mean"),
-        ("Bán kính (sai số)", "radius_se"),
-        ("Độ nhám (sai số)", "texture_se"),
-        ("Chu vi (sai số)", "perimeter_se"),
-        ("Diện tích (sai số)", "area_se"), #
-        ("Độ mượt (sai số)", "smoothness_se"),
-        ("Độ nén (sai số)", "compactness_se"),
-        ("Độ lõm (sai số)", "concavity_se"),
-        ("Điểm lõm (sai số)", "concave points_se"),
-        ("Độ đối xứng (sai số)", "symmetry_se"),
-        ("Chiều fractal (sai số)", "fractal_dimension_se"),
-        ("Bán kính (tệ nhất)", "radius_worst"), #
-        ("Độ nhám (tệ nhất)", "texture_worst"), #
-        ("Chu vi (tệ nhất)", "perimeter_worst"),
-        ("Diện tích (tệ nhất)", "area_worst"), #
-        ("Độ mượt (tệ nhất)", "smoothness_worst"), #
-        ("Độ nén (tệ nhất)", "compactness_worst"),
-        ("Độ lõm (tệ nhất)", "concavity_worst"),
-        ("Điểm lõm (tệ nhất)", "concave points_worst"), #
-        ("Độ đối xứng (tệ nhất)", "symmetry_worst"), #
-        ("Chiều fractal (tệ nhất)", "fractal_dimension_worst")
+        ("Radius (mean)", "radius_mean"),
+        ("Texture (mean)", "texture_mean"),
+        ("Perimeter (mean)", "perimeter_mean"),
+        ("Area (mean)", "area_mean"),
+        ("Smoothness (mean)", "smoothness_mean"),
+        ("Compactness (mean)", "compactness_mean"),
+        ("Concavity (mean)", "concavity_mean"),
+        ("Concave points (mean)", "concave points_mean"),
+        ("Symmetry (mean)", "symmetry_mean"),
+        ("Fractal dimension (mean)", "fractal_dimension_mean"),
+        ("Radius (SE)", "radius_se"),
+        ("Texture (SE)", "texture_se"),
+        ("Perimeter (SE)", "perimeter_se"),
+        ("Area (SE)", "area_se"),
+        ("Smoothness (SE)", "smoothness_se"),
+        ("Compactness (SE)", "compactness_se"),
+        ("Concavity (SE)", "concavity_se"),
+        ("Concave points (SE)", "concave points_se"),
+        ("Symmetry (SE)", "symmetry_se"),
+        ("Fractal dimension (SE)", "fractal_dimension_se"),
+        ("Radius (worst)", "radius_worst"),
+        ("Texture (worst)", "texture_worst"),
+        ("Perimeter (worst)", "perimeter_worst"),
+        ("Area (worst)", "area_worst"),
+        ("Smoothness (worst)", "smoothness_worst"),
+        ("Compactness (worst)", "compactness_worst"),
+        ("Concavity (worst)", "concavity_worst"),
+        ("Concave points (worst)", "concave points_worst"),
+        ("Symmetry (worst)", "symmetry_worst"),
+        ("Fractal dimension (worst)", "fractal_dimension_worst")
     ]
 
     input_dict = {}
     for label, key in slider_labels:
-       col_data = data[key]
-       input_dict[key] = st.sidebar.slider(
+        # Use the dataset to set the slider range and default value
+        col_data = data[key]
+        input_dict[key] = st.sidebar.slider(
             label,
             min_value=float(col_data.min()),
-            max_value=float(col_data.max()) ,
+            max_value=float(col_data.max()),
             value=float(col_data.mean()),
             format="%.4f")
     return input_dict
 
 
-def get_scaled_values(input_dict, scaler):
-    input_df = pd.DataFrame([input_dict])
-    # Scale dữ liệu
-    scaled_array = scaler.transform(input_df)
-    
-    return scaled_array
-
-
-def add_predictions(input_data, model, scaler,outlier_bounds):
-    input_df = pd.DataFrame([input_data])
+def add_predictions(input_data, model, scaler, feature_names, outlier_bounds):
     try:
-        # Xử lý outliner
-        clipped_features = []
-        for col in input_df.columns:
-            lower = outlier_bounds[col]['lower']
-            upper = outlier_bounds[col]['upper']
-            
-            original_value = input_df[col].values[0]
-            clipped_value = np.clip(original_value, lower, upper)
-            
-            input_df[col] = clipped_value
+        # Put the columns in the same order as during training
+        input_df = pd.DataFrame([input_data])[feature_names]
 
-        # Chuẩn hóa dữ liệu
+        # Cap outliers using the bounds computed on the training set
+        for col in feature_names:
+            input_df[col] = input_df[col].clip(
+                outlier_bounds[col]['lower'], outlier_bounds[col]['upper'])
+
+        # Standardize the data
         scaled_data = scaler.transform(input_df)
-        
-        # Dự đoán
+
+        # Predict
         prediction = model.predict(scaled_data)
         probability = model.predict_proba(scaled_data)
-        
-        st.subheader("🔬 Kết quả dự đoán")
-        
+
+        st.subheader("🔬 Prediction Result")
+
         col1, col2 = st.columns(2)
-        
+
         with col1:
             if prediction[0] == 0:
-                st.success("✅ **LÀNH TÍNH (Benign)**")
-                st.markdown(f"### Độ tin cậy: {probability[0][0]*100:.2f}%")
+                st.success("✅ **BENIGN**")
+                st.markdown(f"### Confidence: {probability[0][0]*100:.2f}%")
             else:
-                st.error("⚠️ **ÁC TÍNH (Malignant)**")
-                st.markdown(f"### Độ tin cậy: {probability[0][1]*100:.2f}%")
-        
+                st.error("⚠️ **MALIGNANT**")
+                st.markdown(f"### Confidence: {probability[0][1]*100:.2f}%")
+
         with col2:
-            # Biểu đồ xác suất
+            # Probability chart
             prob_df = pd.DataFrame({
-                'Loại': ['Lành tính', 'Ác tính'],
-                'Xác suất (%)': [probability[0][0]*100, probability[0][1]*100]
+                'Class': ['Benign', 'Malignant'],
+                'Probability (%)': [probability[0][0]*100, probability[0][1]*100]
             })
-            st.bar_chart(prob_df.set_index('Loại'))
-        
-        # Hiển thị chi tiết xác suất
+            st.bar_chart(prob_df.set_index('Class'))
+
+        # Show detailed probabilities
         st.write("---")
-        st.write("**📊 Phân bố xác suất chi tiết:**")
-        
+        st.write("**📊 Detailed probability distribution:**")
+
         metric_col1, metric_col2 = st.columns(2)
         with metric_col1:
             st.metric(
-                label="🟢 Lành tính (Benign)", 
+                label="🟢 Benign",
                 value=f"{probability[0][0]*100:.2f}%"
             )
         with metric_col2:
             st.metric(
-                label="🔴 Ác tính (Malignant)", 
+                label="🔴 Malignant",
                 value=f"{probability[0][1]*100:.2f}%"
             )
-        
+
         st.write("---")
         st.warning("""
-        ⚠️ **LƯU Ý QUAN TRỌNG:**
-        - Kết quả này chỉ mang tính chất tham khảo từ mô hình AI
-        - Model có F1 ~96-98% trên tập test
-        - Vui lòng tham khảo ý kiến bác sĩ chuyên khoa để có chẩn đoán chính xác
-        - Không tự ý điều trị dựa trên kết quả này
+        ⚠️ **IMPORTANT NOTICE:**
+        - This result is for reference only and comes from an AI model
+        - The model reached an F1 score of 99.21% on a single test split (95.96% in cross-validation)
+        - Please consult a medical specialist for an accurate diagnosis
+        - Do not self-treat based on this result
         """)
-        
-        # Thông tin về model
-        with st.expander("ℹ️ Thông tin về mô hình"):
+
+        # Model information
+        with st.expander("ℹ️ Model information"):
             st.write("""
-            **Mô hình:** Logistic Regression
-            
-            **Thông số:**
+            **Model:** Logistic Regression
+
+            **Parameters:**
             - Solver: liblinear
             - Penalty: L2 (Ridge)
             - Regularization (C): 0.1
             - Class Weight: Balanced
-            
-            **Hiệu suất:**
-            - Cross-Validation F1: ~96-98%
-            - Test F1: ~96-98%
-            
-            **Dữ liệu huấn luyện:**
-            - Dataset: Breast Cancer Wisconsin
-            - Số mẫu: 569 bệnh nhân
-            - Số đặc trưng: 30 đặc trưng từ hình ảnh nhân tế bào
+
+            **Performance:**
+            - Cross-validation F1 (5-fold): 95.96%
+            - Test F1 (30% hold-out, seed 42): 99.21%
+
+            **Training data:**
+            - Dataset: Breast Cancer Wisconsin (Diagnostic)
+            - Samples: 569 patients (70% train / 30% test)
+            - Features: 30 features from cell nucleus images
             """)
-        
+
     except Exception as e:
-        st.error(f"❌ Có lỗi xảy ra khi dự đoán: {str(e)}")
-        st.info("💡 Vui lòng kiểm tra lại dữ liệu đầu vào và các file model")
+        st.error(f"❌ An error occurred during prediction: {str(e)}")
+        st.info("💡 Please check the input data and the model files")
 
 
 def main():
     st.set_page_config(
-        page_title="Dự đoán Ung Thư Vú",
-        layout="wide", 
+        page_title="Breast Cancer Prediction",
+        layout="wide",
         page_icon="🩺"
     )
 
-    # Load model
-    model, scaler, feature_names,outlier_bounds = load_model()
+    # Load the model and data; stop with a clear message if a file is missing
+    try:
+        model, scaler, feature_names, outlier_bounds = load_model()
+        data = get_clean_data()
+    except FileNotFoundError as e:
+        st.error(f"File not found: {e.filename}. Please make sure the .pkl files and "
+                 "breast-cancer.csv are in the same folder as this script.")
+        st.stop()
 
     # Header
     with st.container():
-        st.title("🩺 Dự đoán Ung thư vú sử dụng mô hình Logistic Regression")
+        st.title("🩺 Breast Cancer Prediction with Logistic Regression")
         st.write("""
-        Ứng dụng sử dụng bộ dữ liệu **Breast Cancer Wisconsin** để hỗ trợ chẩn đoán sớm ung thư vú, 
-        căn bệnh phổ biến hàng đầu ở nữ giới. Bằng cách phân tích các đặc trưng nhân tế bào qua 
-        thuật toán **Logistic Regression**, hệ thống giúp chuyển hóa các chỉ số y khoa phức tạp 
-        thành kết quả dự đoán khối u lành tính hoặc ác tính.
+        This app uses the **Breast Cancer Wisconsin** dataset to support the early diagnosis of breast cancer,
+        the most common cancer in women. By analyzing cell nucleus features with
+        **Logistic Regression**, it turns complex medical measurements
+        into a prediction of whether a tumor is benign or malignant.
         """)
-        st.info("💡 **Hướng dẫn:** Điều chỉnh các thanh trượt bên trái để nhập các chỉ số từ kết quả xét nghiệm, sau đó nhấn nút 'Dự đoán' bên dưới.")
-    
-    # Tạo sidebar
-    sidebar_data = add_sidebar()
-    
+        st.info("💡 **Instructions:** Adjust the sliders on the left to enter the values from the test results, then click the 'PREDICT' button below.")
+
+    # Build the sidebar
+    sidebar_data = add_sidebar(data)
+
     # Main content
     col1, col2 = st.columns([1, 1])
 
     with col1:
-        st.subheader("📊 Dữ liệu đã nhập")
-        st.write("Một số giá trị chính từ thanh trượt:")
-        st.write("* Lưu ý điều chỉnh các biến: Những biến như diện tích, chu vi, bán kính, kết cấu có thể gây ảnh hưởng lớn hơn với mô hình !!!")
-        
-        # Hiển thị các giá trị quan trọng
-        st.metric("Điểm lõm (trung bình)", f"{sidebar_data['concave points_mean']:.4f}")
-        st.metric("Diện tích (sai số)", f"{sidebar_data['area_se']:.4f}")
-        st.metric("Bán kính (tệ nhất)", f"{sidebar_data['radius_worst']:.4f}")
-        st.metric("Độ nhám (tệ nhất)", f"{sidebar_data['texture_worst']:.4f}")
-        st.metric("Diện tích (tệ nhất)", f"{sidebar_data['area_worst']:.4f}")
-        st.metric("Độ mượt (tệ nhất)", f"{sidebar_data['smoothness_worst']:.4f}")
-        st.metric("Điểm lõm (tệ nhất)", f"{sidebar_data['concave points_worst']:.4f}")
-        st.metric("Độ đối xứng (tệ nhất)", f"{sidebar_data['symmetry_worst']:.4f}")
-        
+        st.subheader("📊 Input Data")
+        st.write("Some key values from the sliders:")
+        st.write("* Note when adjusting: features such as area, perimeter, radius and texture can have a larger effect on the model!")
+
+        # Show the key values
+        st.metric("Concave points (mean)", f"{sidebar_data['concave points_mean']:.4f}")
+        st.metric("Area (SE)", f"{sidebar_data['area_se']:.4f}")
+        st.metric("Radius (worst)", f"{sidebar_data['radius_worst']:.4f}")
+        st.metric("Texture (worst)", f"{sidebar_data['texture_worst']:.4f}")
+        st.metric("Area (worst)", f"{sidebar_data['area_worst']:.4f}")
+        st.metric("Smoothness (worst)", f"{sidebar_data['smoothness_worst']:.4f}")
+        st.metric("Concave points (worst)", f"{sidebar_data['concave points_worst']:.4f}")
+        st.metric("Symmetry (worst)", f"{sidebar_data['symmetry_worst']:.4f}")
+
     with col2:
-        st.subheader("📋 Thông tin")
-        st.write(f" * Tổng số biến đã nhập: **{len(sidebar_data)}**")
-        st.write(f" * Model đã load: **Logistic Regression**")
-        st.write(f" * Scaler đã load: **StandardScaler**")
-        st.write(f" * F1 của model: **~96-98%**")
-    
-    # Nút dự đoán
+        st.subheader("📋 Information")
+        st.write(f" * Number of features entered: **{len(sidebar_data)}**")
+        st.write(" * Loaded model: **Logistic Regression**")
+        st.write(" * Loaded scaler: **StandardScaler**")
+        st.write(" * Model F1: **95.96% (cross-validation), 99.21% (test)**")
+
+    # Predict button
     st.write("---")
-    if st.button("🔍 DỰ ĐOÁN KẾT QUẢ", type="primary", use_container_width=True):
-        with st.spinner("⏳ Đang phân tích dữ liệu và dự đoán..."):
-            add_predictions(sidebar_data, model, scaler, outlier_bounds)
+    if st.button("🔍 PREDICT", type="primary", width="stretch"):
+        with st.spinner("⏳ Analyzing data and predicting..."):
+            add_predictions(sidebar_data, model, scaler, feature_names, outlier_bounds)
 
 
 if __name__ == "__main__":
