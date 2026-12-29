@@ -3,7 +3,6 @@ import pandas as pd
 import joblib
 import numpy as np
 import pickle
-import google.generativeai as genai
 
 def load_model():
     try:
